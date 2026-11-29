@@ -3,5 +3,5 @@
 *.swo
 *.swn
 
-cmake-build-gcc-coverage
+cmake-build-*
 cmake/preset/user/
