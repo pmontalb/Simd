@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <vector>
 
@@ -179,10 +180,10 @@ namespace simdt
 
 			double expectedSq = 0.0;
 			double expectedAbsSum = 0.0;
-			double expectedMin = x[0];
-			double expectedMax = x[0];
-			double expectedAbsMin = std::abs(x[0]);
-			double expectedAbsMax = std::abs(x[0]);
+			double expectedMin = std::numeric_limits<double>::max();
+			double expectedMax = std::numeric_limits<double>::lowest();
+			double expectedAbsMin = std::numeric_limits<double>::max();
+			double expectedAbsMax = 0.0;
 			for (std::size_t i = 0; i < n; ++i)
 			{
 				expectedSq += x[i] * x[i];
@@ -365,7 +366,8 @@ namespace simdt
 
 	TEST(PackTests, ForEachUnrolledSingleStep)
 	{
-		std::array<double, 4> fe { 1.0, 2.0, 3.0, 4.0 };
+		std::array<double, simd::LaneCount<double>()> fe {};
+		fe.fill(1.0);
 		simd::ForEachUnrolled<double, 4>(
 			fe.size(),
 			[&](const std::size_t) {},

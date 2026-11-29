@@ -131,7 +131,9 @@ namespace simd
 			const auto u = (m - 1.0) / (m + 1.0);
 			const auto s = u * u;
 
-			auto p = Broadcast<double, Lanes>(0.15384615384615384615);
+			auto p = Broadcast<double, Lanes>(0.11764705882352941176);
+			p = Fma(p, s, Broadcast<double, Lanes>(0.13333333333333333333));
+			p = Fma(p, s, Broadcast<double, Lanes>(0.15384615384615384615));
 			p = Fma(p, s, Broadcast<double, Lanes>(0.18181818181818181818));
 			p = Fma(p, s, Broadcast<double, Lanes>(0.22222222222222222222));
 			p = Fma(p, s, Broadcast<double, Lanes>(0.28571428571428571429));
