@@ -1,5 +1,7 @@
 # Simd
 
+[![CI](https://github.com/pmontalb/Simd/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/pmontalb/Simd/actions/workflows/ci.yml)
+
 A zero-overhead, C++20 header-only SIMD library providing trivial POD register wrappers (`simd::Pack<T, Lanes>`), vectorized math (`Exp`, `Log`, `Sin`, `Cos`), and unrolled linear-algebra algorithms across **AVX-512**, **AVX2 + FMA**, **SSE2 / SSE4.1**, and `constexpr` scalar fallbacks.
 
 ## Features
