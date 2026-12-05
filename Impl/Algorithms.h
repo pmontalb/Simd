@@ -472,8 +472,13 @@ namespace simd
 		return HorizontalSum(total);
 #else
 		T sum = HorizontalSum(total);
-		for (; i < count; ++i)
-			sum += x[i];
+		if (i < count)
+		{
+			const std::size_t rem = count - i;
+			SIMD_ASSUME(rem < lanes);
+			for (std::size_t j = 0; j < rem; ++j)
+				sum += x[i + j];
+		}
 		return sum;
 #endif
 	}
