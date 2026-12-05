@@ -385,6 +385,29 @@ namespace simd
 			}
 			total = (acc0 + acc1) + (acc2 + acc3);
 		}
+		else if constexpr (Unroll == 8)
+		{
+			auto acc0 = Pack<T>::Zero();
+			auto acc1 = Pack<T>::Zero();
+			auto acc2 = Pack<T>::Zero();
+			auto acc3 = Pack<T>::Zero();
+			auto acc4 = Pack<T>::Zero();
+			auto acc5 = Pack<T>::Zero();
+			auto acc6 = Pack<T>::Zero();
+			auto acc7 = Pack<T>::Zero();
+			for (; i + step <= count; i += step)
+			{
+				acc0 = Fma(LoadUnaligned<T>(x + i), LoadUnaligned<T>(y + i), acc0);
+				acc1 = Fma(LoadUnaligned<T>(x + i + lanes), LoadUnaligned<T>(y + i + lanes), acc1);
+				acc2 = Fma(LoadUnaligned<T>(x + i + 2 * lanes), LoadUnaligned<T>(y + i + 2 * lanes), acc2);
+				acc3 = Fma(LoadUnaligned<T>(x + i + 3 * lanes), LoadUnaligned<T>(y + i + 3 * lanes), acc3);
+				acc4 = Fma(LoadUnaligned<T>(x + i + 4 * lanes), LoadUnaligned<T>(y + i + 4 * lanes), acc4);
+				acc5 = Fma(LoadUnaligned<T>(x + i + 5 * lanes), LoadUnaligned<T>(y + i + 5 * lanes), acc5);
+				acc6 = Fma(LoadUnaligned<T>(x + i + 6 * lanes), LoadUnaligned<T>(y + i + 6 * lanes), acc6);
+				acc7 = Fma(LoadUnaligned<T>(x + i + 7 * lanes), LoadUnaligned<T>(y + i + 7 * lanes), acc7);
+			}
+			total = ((acc0 + acc1) + (acc2 + acc3)) + ((acc4 + acc5) + (acc6 + acc7));
+		}
 		else
 		{
 			Pack<T> acc[Unroll] {};
@@ -660,34 +683,40 @@ namespace simd
 		}
 		if (count <= std::size_t { 8192 })
 		{
-			for (; i + step <= count; i += step)
+			T* __restrict py = y;
+			const T* __restrict px = x;
+			const T* const endY = y + (count & ~(step - 1));
+			for (; py < endY; py += step, px += step)
 			{
 				for (std::size_t u = 0; u < Unroll; ++u)
 				{
-					const std::size_t idx = i + u * lanes;
-					const auto vx = LoadUnaligned<T>(x + idx);
-					const auto vy = LoadUnaligned<T>(y + idx);
-					StoreUnaligned(y + idx, Fma(vAlpha, vx, vy));
+					const auto vx = LoadUnaligned<T>(px + u * lanes);
+					const auto vy = LoadUnaligned<T>(py + u * lanes);
+					StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
 				}
 			}
+			i = static_cast<std::size_t>(py - y);
 		}
 		else
 #endif
 		{
-			for (; i + step <= count; i += step)
+			T* __restrict py = y;
+			const T* __restrict px = x;
+			const T* const endY = y + (count & ~(step - 1));
+			for (; py < endY; py += step, px += step)
 			{
 #if !SIMD_HAS_AVX512F
-				__builtin_prefetch(x + i + 64, 0, 1);
-				__builtin_prefetch(y + i + 64, 1, 1);
+				__builtin_prefetch(px + 64, 0, 1);
+				__builtin_prefetch(py + 64, 1, 1);
 #endif
 				for (std::size_t u = 0; u < Unroll; ++u)
 				{
-					const std::size_t idx = i + u * lanes;
-					const auto vx = LoadUnaligned<T>(x + idx);
-					const auto vy = LoadUnaligned<T>(y + idx);
-					StoreUnaligned(y + idx, Fma(vAlpha, vx, vy));
+					const auto vx = LoadUnaligned<T>(px + u * lanes);
+					const auto vy = LoadUnaligned<T>(py + u * lanes);
+					StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
 				}
 			}
+			i = static_cast<std::size_t>(py - y);
 		}
 
 		for (; i + lanes <= count; i += lanes)
@@ -764,6 +793,37 @@ namespace simd
 				acc3 = Fma(v3, v3, acc3);
 			}
 			total = (acc0 + acc1) + (acc2 + acc3);
+		}
+		else if constexpr (Unroll == 8)
+		{
+			auto acc0 = Pack<T>::Zero();
+			auto acc1 = Pack<T>::Zero();
+			auto acc2 = Pack<T>::Zero();
+			auto acc3 = Pack<T>::Zero();
+			auto acc4 = Pack<T>::Zero();
+			auto acc5 = Pack<T>::Zero();
+			auto acc6 = Pack<T>::Zero();
+			auto acc7 = Pack<T>::Zero();
+			for (; i + step <= count; i += step)
+			{
+				const auto v0 = LoadUnaligned<T>(x + i);
+				const auto v1 = LoadUnaligned<T>(x + i + lanes);
+				const auto v2 = LoadUnaligned<T>(x + i + 2 * lanes);
+				const auto v3 = LoadUnaligned<T>(x + i + 3 * lanes);
+				const auto v4 = LoadUnaligned<T>(x + i + 4 * lanes);
+				const auto v5 = LoadUnaligned<T>(x + i + 5 * lanes);
+				const auto v6 = LoadUnaligned<T>(x + i + 6 * lanes);
+				const auto v7 = LoadUnaligned<T>(x + i + 7 * lanes);
+				acc0 = Fma(v0, v0, acc0);
+				acc1 = Fma(v1, v1, acc1);
+				acc2 = Fma(v2, v2, acc2);
+				acc3 = Fma(v3, v3, acc3);
+				acc4 = Fma(v4, v4, acc4);
+				acc5 = Fma(v5, v5, acc5);
+				acc6 = Fma(v6, v6, acc6);
+				acc7 = Fma(v7, v7, acc7);
+			}
+			total = ((acc0 + acc1) + (acc2 + acc3)) + ((acc4 + acc5) + (acc6 + acc7));
 		}
 		else
 		{
@@ -850,6 +910,29 @@ namespace simd
 				acc3 += Abs(LoadUnaligned<T>(x + i + 3 * lanes));
 			}
 			total = (acc0 + acc1) + (acc2 + acc3);
+		}
+		else if constexpr (Unroll == 8)
+		{
+			auto acc0 = Pack<T>::Zero();
+			auto acc1 = Pack<T>::Zero();
+			auto acc2 = Pack<T>::Zero();
+			auto acc3 = Pack<T>::Zero();
+			auto acc4 = Pack<T>::Zero();
+			auto acc5 = Pack<T>::Zero();
+			auto acc6 = Pack<T>::Zero();
+			auto acc7 = Pack<T>::Zero();
+			for (; i + step <= count; i += step)
+			{
+				acc0 += Abs(LoadUnaligned<T>(x + i));
+				acc1 += Abs(LoadUnaligned<T>(x + i + lanes));
+				acc2 += Abs(LoadUnaligned<T>(x + i + 2 * lanes));
+				acc3 += Abs(LoadUnaligned<T>(x + i + 3 * lanes));
+				acc4 += Abs(LoadUnaligned<T>(x + i + 4 * lanes));
+				acc5 += Abs(LoadUnaligned<T>(x + i + 5 * lanes));
+				acc6 += Abs(LoadUnaligned<T>(x + i + 6 * lanes));
+				acc7 += Abs(LoadUnaligned<T>(x + i + 7 * lanes));
+			}
+			total = ((acc0 + acc1) + (acc2 + acc3)) + ((acc4 + acc5) + (acc6 + acc7));
 		}
 		else
 		{
