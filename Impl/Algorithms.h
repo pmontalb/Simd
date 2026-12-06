@@ -6,9 +6,22 @@
 #include <cmath>
 #include <cstddef>
 #include <type_traits>
+#include <utility>
 
 namespace simd
 {
+	namespace detail
+	{
+		template<std::size_t Count, typename Fn>
+		SIMD_ALWAYS_INLINE constexpr void For(Fn&& fn) noexcept
+		{
+			[&]<std::size_t... Is>(std::index_sequence<Is...>) noexcept
+			{
+				(fn(std::integral_constant<std::size_t, Is> {}), ...);
+			}(std::make_index_sequence<Count> {});
+		}
+	}	 // namespace detail
+
 	// ========================================================================
 	// Unrolled SIMD Loop Dispatcher
 	// ========================================================================
@@ -186,19 +199,21 @@ namespace simd
 		{
 			constexpr std::size_t halfWidth = LaneCount<T>() / 2;
 			Pack<T, halfWidth> acc[Unroll] {};
-			for (std::size_t k = 0; k < Unroll; ++k)
-				acc[k] = Pack<T, halfWidth>::Zero();
+			detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Pack<T, halfWidth>::Zero(); });
 
 			std::size_t i = 0;
 			for (; i + Unroll * halfWidth <= count; i += Unroll * halfWidth)
 			{
-				for (std::size_t k = 0; k < Unroll; ++k)
-					acc[k] = Fma(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth), LoadUnaligned<T, halfWidth>(y + i + k * halfWidth), acc[k]);
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						acc[k] = Fma(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth), LoadUnaligned<T, halfWidth>(y + i + k * halfWidth), acc[k]);
+					});
 			}
 			for (; i + halfWidth <= count; i += halfWidth)
 				acc[0] = Fma(LoadUnaligned<T, halfWidth>(x + i), LoadUnaligned<T, halfWidth>(y + i), acc[0]);
-			for (std::size_t k = 1; k < Unroll; ++k)
-				acc[0] += acc[k];
+			detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] += acc[decltype(idx)::value + 1]; });
 
 			T out = HorizontalSum(acc[0]);
 			if (i < count)
@@ -211,25 +226,25 @@ namespace simd
 		{
 			constexpr std::size_t halfWidth = LaneCount<T>() / 2;
 			Pack<T, halfWidth> acc[Unroll] {};
-			for (std::size_t k = 0; k < Unroll; ++k)
-				acc[k] = Pack<T, halfWidth>::Zero();
+			detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Pack<T, halfWidth>::Zero(); });
 
 			std::size_t i = 0;
 			for (; i + Unroll * halfWidth <= count; i += Unroll * halfWidth)
 			{
-				for (std::size_t k = 0; k < Unroll; ++k)
-				{
-					const auto vx = LoadUnaligned<T, halfWidth>(x + i + k * halfWidth);
-					acc[k] = Fma(vx, vx, acc[k]);
-				}
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						const auto vx = LoadUnaligned<T, halfWidth>(x + i + k * halfWidth);
+						acc[k] = Fma(vx, vx, acc[k]);
+					});
 			}
 			for (; i + halfWidth <= count; i += halfWidth)
 			{
 				const auto vx = LoadUnaligned<T, halfWidth>(x + i);
 				acc[0] = Fma(vx, vx, acc[0]);
 			}
-			for (std::size_t k = 1; k < Unroll; ++k)
-				acc[0] += acc[k];
+			detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] += acc[decltype(idx)::value + 1]; });
 
 			T out = HorizontalSum(acc[0]);
 			if (i < count)
@@ -242,19 +257,21 @@ namespace simd
 		{
 			constexpr std::size_t halfWidth = LaneCount<T>() / 2;
 			Pack<T, halfWidth> acc[Unroll] {};
-			for (std::size_t k = 0; k < Unroll; ++k)
-				acc[k] = Pack<T, halfWidth>::Zero();
+			detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Pack<T, halfWidth>::Zero(); });
 
 			std::size_t i = 0;
 			for (; i + Unroll * halfWidth <= count; i += Unroll * halfWidth)
 			{
-				for (std::size_t k = 0; k < Unroll; ++k)
-					acc[k] += Abs(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth));
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						acc[k] += Abs(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth));
+					});
 			}
 			for (; i + halfWidth <= count; i += halfWidth)
 				acc[0] += Abs(LoadUnaligned<T, halfWidth>(x + i));
-			for (std::size_t k = 1; k < Unroll; ++k)
-				acc[0] += acc[k];
+			detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] += acc[decltype(idx)::value + 1]; });
 
 			T out = HorizontalSum(acc[0]);
 			if (i < count)
@@ -267,19 +284,21 @@ namespace simd
 		{
 			constexpr std::size_t halfWidth = LaneCount<T>() / 2;
 			Pack<T, halfWidth> acc[Unroll] {};
-			for (std::size_t k = 0; k < Unroll; ++k)
-				acc[k] = Pack<T, halfWidth>::Zero();
+			detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Pack<T, halfWidth>::Zero(); });
 
 			std::size_t i = 0;
 			for (; i + Unroll * halfWidth <= count; i += Unroll * halfWidth)
 			{
-				for (std::size_t k = 0; k < Unroll; ++k)
-					acc[k] += LoadUnaligned<T, halfWidth>(x + i + k * halfWidth);
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						acc[k] += LoadUnaligned<T, halfWidth>(x + i + k * halfWidth);
+					});
 			}
 			for (; i + halfWidth <= count; i += halfWidth)
 				acc[0] += LoadUnaligned<T, halfWidth>(x + i);
-			for (std::size_t k = 1; k < Unroll; ++k)
-				acc[0] += acc[k];
+			detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] += acc[decltype(idx)::value + 1]; });
 
 			T out = HorizontalSum(acc[0]);
 			for (; i < count; ++i)
@@ -292,19 +311,21 @@ namespace simd
 		{
 			constexpr std::size_t halfWidth = LaneCount<T>() / 2;
 			Pack<T, halfWidth> acc[Unroll] {};
-			for (std::size_t k = 0; k < Unroll; ++k)
-				acc[k] = Pack<T, halfWidth>::Zero();
+			detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Pack<T, halfWidth>::Zero(); });
 
 			std::size_t i = 0;
 			for (; i + Unroll * halfWidth <= count; i += Unroll * halfWidth)
 			{
-				for (std::size_t k = 0; k < Unroll; ++k)
-					acc[k] = Max(acc[k], Abs(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth)));
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						acc[k] = Max(acc[k], Abs(LoadUnaligned<T, halfWidth>(x + i + k * halfWidth)));
+					});
 			}
 			for (; i + halfWidth <= count; i += halfWidth)
 				acc[0] = Max(acc[0], Abs(LoadUnaligned<T, halfWidth>(x + i)));
-			for (std::size_t k = 1; k < Unroll; ++k)
-				acc[0] = Max(acc[0], acc[k]);
+			detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] = Max(acc[0], acc[decltype(idx)::value + 1]); });
 
 			T out = HorizontalMax(acc[0]);
 			if (i < count)
@@ -413,11 +434,14 @@ namespace simd
 			Pack<T> acc[Unroll] {};
 			for (; i + step <= count; i += step)
 			{
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] = Fma(LoadUnaligned<T>(x + i + u * lanes), LoadUnaligned<T>(y + i + u * lanes), acc[u]);
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t u = decltype(idx)::value;
+						acc[u] = Fma(LoadUnaligned<T>(x + i + u * lanes), LoadUnaligned<T>(y + i + u * lanes), acc[u]);
+					});
 			}
-			for (std::size_t u = 0; u < Unroll; ++u)
-				total += acc[u];
+			detail::For<Unroll>([&](const auto idx) noexcept { total += acc[decltype(idx)::value]; });
 		}
 
 		for (; i + lanes <= count; i += lanes)
@@ -479,11 +503,9 @@ namespace simd
 			Pack<T> acc[Unroll] {};
 			for (; i + step <= count; i += step)
 			{
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] += LoadUnaligned<T>(x + i + u * lanes);
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] += LoadUnaligned<T>(x + i + decltype(idx)::value * lanes); });
 			}
-			for (std::size_t u = 0; u < Unroll; ++u)
-				total += acc[u];
+			detail::For<Unroll>([&](const auto idx) noexcept { total += acc[decltype(idx)::value]; });
 		}
 
 		for (; i + lanes <= count; i += lanes)
@@ -688,12 +710,14 @@ namespace simd
 			const T* const endY = y + (count & ~(step - 1));
 			for (; py < endY; py += step, px += step)
 			{
-				for (std::size_t u = 0; u < Unroll; ++u)
-				{
-					const auto vx = LoadUnaligned<T>(px + u * lanes);
-					const auto vy = LoadUnaligned<T>(py + u * lanes);
-					StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
-				}
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t u = decltype(idx)::value;
+						const auto vx = LoadUnaligned<T>(px + u * lanes);
+						const auto vy = LoadUnaligned<T>(py + u * lanes);
+						StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
+					});
 			}
 			i = static_cast<std::size_t>(py - y);
 		}
@@ -709,12 +733,14 @@ namespace simd
 				__builtin_prefetch(px + 64, 0, 1);
 				__builtin_prefetch(py + 64, 1, 1);
 #endif
-				for (std::size_t u = 0; u < Unroll; ++u)
-				{
-					const auto vx = LoadUnaligned<T>(px + u * lanes);
-					const auto vy = LoadUnaligned<T>(py + u * lanes);
-					StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
-				}
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t u = decltype(idx)::value;
+						const auto vx = LoadUnaligned<T>(px + u * lanes);
+						const auto vy = LoadUnaligned<T>(py + u * lanes);
+						StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
+					});
 			}
 			i = static_cast<std::size_t>(py - y);
 		}
@@ -830,14 +856,15 @@ namespace simd
 			Pack<T> acc[Unroll] {};
 			for (; i + step <= count; i += step)
 			{
-				for (std::size_t u = 0; u < Unroll; ++u)
-				{
-					const auto vx = LoadUnaligned<T>(x + i + u * lanes);
-					acc[u] = Fma(vx, vx, acc[u]);
-				}
+				detail::For<Unroll>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t u = decltype(idx)::value;
+						const auto vx = LoadUnaligned<T>(x + i + u * lanes);
+						acc[u] = Fma(vx, vx, acc[u]);
+					});
 			}
-			for (std::size_t u = 0; u < Unroll; ++u)
-				total += acc[u];
+			detail::For<Unroll>([&](const auto idx) noexcept { total += acc[decltype(idx)::value]; });
 		}
 
 		for (; i + lanes <= count; i += lanes)
@@ -939,11 +966,9 @@ namespace simd
 			Pack<T> acc[Unroll] {};
 			for (; i + step <= count; i += step)
 			{
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] += Abs(LoadUnaligned<T>(x + i + u * lanes));
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] += Abs(LoadUnaligned<T>(x + i + decltype(idx)::value * lanes)); });
 			}
-			for (std::size_t u = 0; u < Unroll; ++u)
-				total += acc[u];
+			detail::For<Unroll>([&](const auto idx) noexcept { total += acc[decltype(idx)::value]; });
 		}
 
 		for (; i + lanes <= count; i += lanes)
@@ -1003,16 +1028,13 @@ namespace simd
 			else
 			{
 				Pack<T> acc[Unroll];
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] = LoadUnaligned<T>(x + u * lanes);
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = LoadUnaligned<T>(x + decltype(idx)::value * lanes); });
 				i = step;
 				for (; i + step <= count; i += step)
 				{
-					for (std::size_t u = 0; u < Unroll; ++u)
-						acc[u] = Min(acc[u], LoadUnaligned<T>(x + i + u * lanes));
+					detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Min(acc[decltype(idx)::value], LoadUnaligned<T>(x + i + decltype(idx)::value * lanes)); });
 				}
-				for (std::size_t u = 1; u < Unroll; ++u)
-					acc[0] = Min(acc[0], acc[u]);
+				detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] = Min(acc[0], acc[decltype(idx)::value + 1]); });
 				bestPack = acc[0];
 			}
 		}
@@ -1073,16 +1095,13 @@ namespace simd
 			else
 			{
 				Pack<T> acc[Unroll];
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] = LoadUnaligned<T>(x + u * lanes);
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = LoadUnaligned<T>(x + decltype(idx)::value * lanes); });
 				i = step;
 				for (; i + step <= count; i += step)
 				{
-					for (std::size_t u = 0; u < Unroll; ++u)
-						acc[u] = Max(acc[u], LoadUnaligned<T>(x + i + u * lanes));
+					detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Max(acc[decltype(idx)::value], LoadUnaligned<T>(x + i + decltype(idx)::value * lanes)); });
 				}
-				for (std::size_t u = 1; u < Unroll; ++u)
-					acc[0] = Max(acc[0], acc[u]);
+				detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] = Max(acc[0], acc[decltype(idx)::value + 1]); });
 				bestPack = acc[0];
 			}
 		}
@@ -1146,16 +1165,13 @@ namespace simd
 			else
 			{
 				Pack<T> acc[Unroll];
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] = Abs(LoadUnaligned<T>(x + u * lanes));
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Abs(LoadUnaligned<T>(x + decltype(idx)::value * lanes)); });
 				i = step;
 				for (; i + step <= count; i += step)
 				{
-					for (std::size_t u = 0; u < Unroll; ++u)
-						acc[u] = Min(acc[u], Abs(LoadUnaligned<T>(x + i + u * lanes)));
+					detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Min(acc[decltype(idx)::value], Abs(LoadUnaligned<T>(x + i + decltype(idx)::value * lanes))); });
 				}
-				for (std::size_t u = 1; u < Unroll; ++u)
-					acc[0] = Min(acc[0], acc[u]);
+				detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] = Min(acc[0], acc[decltype(idx)::value + 1]); });
 				bestPack = acc[0];
 			}
 		}
@@ -1222,16 +1238,13 @@ namespace simd
 			else
 			{
 				Pack<T> acc[Unroll];
-				for (std::size_t u = 0; u < Unroll; ++u)
-					acc[u] = Abs(LoadUnaligned<T>(x + u * lanes));
+				detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Abs(LoadUnaligned<T>(x + decltype(idx)::value * lanes)); });
 				i = step;
 				for (; i + step <= count; i += step)
 				{
-					for (std::size_t u = 0; u < Unroll; ++u)
-						acc[u] = Max(acc[u], Abs(LoadUnaligned<T>(x + i + u * lanes)));
+					detail::For<Unroll>([&](const auto idx) noexcept { acc[decltype(idx)::value] = Max(acc[decltype(idx)::value], Abs(LoadUnaligned<T>(x + i + decltype(idx)::value * lanes))); });
 				}
-				for (std::size_t u = 1; u < Unroll; ++u)
-					acc[0] = Max(acc[0], acc[u]);
+				detail::For<Unroll - 1>([&](const auto idx) noexcept { acc[0] = Max(acc[0], acc[decltype(idx)::value + 1]); });
 				bestPack = acc[0];
 			}
 		}
@@ -1495,18 +1508,6 @@ namespace simd
 					x[(start + j) * incX] *= alpha;
 			});
 	}
-
-	namespace detail
-	{
-		template<std::size_t Count, typename Fn>
-		SIMD_ALWAYS_INLINE constexpr void For(Fn&& fn) noexcept
-		{
-			[&]<std::size_t... Is>(std::index_sequence<Is...>) noexcept
-			{
-				(fn(std::integral_constant<std::size_t, Is> {}), ...);
-			}(std::make_index_sequence<Count> {});
-		}
-	}	 // namespace detail
 
 	// ========================================================================
 	// In-Register Matrix Transpose
