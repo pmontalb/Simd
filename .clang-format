@@ -143,8 +143,10 @@ Standard: Latest
 StatementMacros:
   - Q_UNUSED
   - QT_REQUIRE_VERSION
-  - __IGNORE_WARNING__
   - pragma
+  - __START_IGNORING_WARNINGS__
+  - __STOP_IGNORING_WARNINGS__
+  - __IGNORE_WARNING__
 TabWidth: 4
 UseCRLF: false
 UseTab: Always
@@ -155,3 +157,6 @@ WhitespaceSensitiveMacros:
   - NS_SWIFT_NAME
   - CF_SWIFT_NAME
   - pragma
+  - __START_IGNORING_WARNINGS__
+  - __STOP_IGNORING_WARNINGS__
+  - __IGNORE_WARNING__
