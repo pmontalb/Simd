@@ -1496,6 +1496,18 @@ namespace simd
 			});
 	}
 
+	namespace detail
+	{
+		template<std::size_t Count, typename Fn>
+		SIMD_ALWAYS_INLINE constexpr void For(Fn&& fn) noexcept
+		{
+			[&]<std::size_t... Is>(std::index_sequence<Is...>) noexcept
+			{
+				(fn(std::integral_constant<std::size_t, Is> {}), ...);
+			}(std::make_index_sequence<Count> {});
+		}
+	}	 // namespace detail
+
 	// ========================================================================
 	// In-Register Matrix Transpose
 	// ========================================================================
@@ -1505,6 +1517,88 @@ namespace simd
 	{
 		if (!std::is_constant_evaluated())
 		{
+#if SIMD_HAS_AVX512F
+			if constexpr (std::same_as<T, float> && Lanes == 16)
+			{
+				__m512 t[16] {};
+				detail::For<8>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						t[2 * k] = _mm512_unpacklo_ps(rows[2 * k].Native(), rows[2 * k + 1].Native());
+						t[2 * k + 1] = _mm512_unpackhi_ps(rows[2 * k].Native(), rows[2 * k + 1].Native());
+					});
+
+				__m512 u[16] {};
+				detail::For<4>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						u[4 * k + 0] = _mm512_shuffle_ps(t[4 * k + 0], t[4 * k + 2], _MM_SHUFFLE(1, 0, 1, 0));
+						u[4 * k + 1] = _mm512_shuffle_ps(t[4 * k + 0], t[4 * k + 2], _MM_SHUFFLE(3, 2, 3, 2));
+						u[4 * k + 2] = _mm512_shuffle_ps(t[4 * k + 1], t[4 * k + 3], _MM_SHUFFLE(1, 0, 1, 0));
+						u[4 * k + 3] = _mm512_shuffle_ps(t[4 * k + 1], t[4 * k + 3], _MM_SHUFFLE(3, 2, 3, 2));
+					});
+
+				const __m512i idxLo = _mm512_setr_epi32(0, 1, 2, 3, 16, 17, 18, 19, 8, 9, 10, 11, 24, 25, 26, 27);
+				const __m512i idxHi = _mm512_setr_epi32(4, 5, 6, 7, 20, 21, 22, 23, 12, 13, 14, 15, 28, 29, 30, 31);
+				__m512 v[16] {};
+				detail::For<2>(
+					[&](const auto gIdx) noexcept
+					{
+						constexpr std::size_t base = decltype(gIdx)::value * 8;
+						detail::For<4>(
+							[&](const auto rIdx) noexcept
+							{
+								constexpr std::size_t r = decltype(rIdx)::value;
+								v[base + r] = _mm512_permutex2var_ps(u[base + r], idxLo, u[base + r + 4]);
+								v[base + r + 4] = _mm512_permutex2var_ps(u[base + r], idxHi, u[base + r + 4]);
+							});
+					});
+
+				detail::For<8>(
+					[&](const auto rIdx) noexcept
+					{
+						constexpr std::size_t r = decltype(rIdx)::value;
+						rows[r] = Pack<float, 16>::FromNative(_mm512_shuffle_f32x4(v[r], v[r + 8], 0x44));
+						rows[r + 8] = Pack<float, 16>::FromNative(_mm512_shuffle_f32x4(v[r], v[r + 8], 0xEE));
+					});
+				return;
+			}
+			else if constexpr (std::same_as<T, double> && Lanes == 8)
+			{
+				__m512d t[8] {};
+				detail::For<4>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t k = decltype(idx)::value;
+						t[2 * k] = _mm512_unpacklo_pd(rows[2 * k].Native(), rows[2 * k + 1].Native());
+						t[2 * k + 1] = _mm512_unpackhi_pd(rows[2 * k].Native(), rows[2 * k + 1].Native());
+					});
+
+				const __m512i idxLo = _mm512_setr_epi64(0, 1, 8, 9, 4, 5, 12, 13);
+				const __m512i idxHi = _mm512_setr_epi64(2, 3, 10, 11, 6, 7, 14, 15);
+				__m512d u[8] {};
+				detail::For<2>(
+					[&](const auto idx) noexcept
+					{
+						constexpr std::size_t base = decltype(idx)::value * 4;
+						u[base + 0] = _mm512_permutex2var_pd(t[base + 0], idxLo, t[base + 2]);
+						u[base + 1] = _mm512_permutex2var_pd(t[base + 1], idxLo, t[base + 3]);
+						u[base + 2] = _mm512_permutex2var_pd(t[base + 0], idxHi, t[base + 2]);
+						u[base + 3] = _mm512_permutex2var_pd(t[base + 1], idxHi, t[base + 3]);
+					});
+
+				detail::For<4>(
+					[&](const auto rIdx) noexcept
+					{
+						constexpr std::size_t r = decltype(rIdx)::value;
+						rows[r] = Pack<double, 8>::FromNative(_mm512_shuffle_f64x2(u[r], u[r + 4], 0x44));
+						rows[r + 4] = Pack<double, 8>::FromNative(_mm512_shuffle_f64x2(u[r], u[r + 4], 0xEE));
+					});
+				return;
+			}
+#endif
 #if SIMD_HAS_AVX2
 			if constexpr (std::same_as<T, float> && Lanes == 8)
 			{
