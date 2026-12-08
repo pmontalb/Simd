@@ -707,8 +707,8 @@ namespace simd
 		{
 			T* __restrict py = y;
 			const T* __restrict px = x;
-			const T* const endY = y + (count & ~(step - 1));
-			for (; py < endY; py += step, px += step)
+			const std::size_t vecEnd = count & ~(step - 1);
+			for (; i < vecEnd; i += step, py += step, px += step)
 			{
 				detail::For<Unroll>(
 					[&](const auto idx) noexcept
@@ -719,15 +719,14 @@ namespace simd
 						StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
 					});
 			}
-			i = static_cast<std::size_t>(py - y);
 		}
 		else
 #endif
 		{
 			T* __restrict py = y;
 			const T* __restrict px = x;
-			const T* const endY = y + (count & ~(step - 1));
-			for (; py < endY; py += step, px += step)
+			const std::size_t vecEnd = count & ~(step - 1);
+			for (; i < vecEnd; i += step, py += step, px += step)
 			{
 #if !SIMD_HAS_AVX512F
 				__builtin_prefetch(px + 64, 0, 1);
@@ -742,7 +741,6 @@ namespace simd
 						StoreUnaligned(py + u * lanes, Fma(vAlpha, vx, vy));
 					});
 			}
-			i = static_cast<std::size_t>(py - y);
 		}
 
 		for (; i + lanes <= count; i += lanes)
