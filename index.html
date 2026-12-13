@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simd — Zero-Overhead C++20 Header-Only SIMD Library</title>
+  <meta name="description" content="Simd: Zero-overhead C++20 header-only SIMD library providing POD Pack&lt;T, Lanes&gt;, vectorized math, and unrolled linear-algebra kernels across AVX-512, AVX2, and SSE2." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#070b14; --bg-elevated:#0d1424; --bg-card:rgba(15,23,42,0.78); --border:rgba(148,163,184,0.14); --border-hover:rgba(56,189,248,0.45); --text:#e2e8f0; --text-muted:#94a3b8; --accent:#38bdf8; --accent-2:#818cf8; --radius:16px; --max-w:1140px; }
+    *{box-sizing:border-box;margin:0;padding:0} html{scroll-behavior:smooth}
+    body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.65;overflow-x:hidden;background-image:radial-gradient(ellipse 80% 50% at 50% -15%,rgba(56,189,248,0.16),transparent),radial-gradient(ellipse 60% 45% at 85% 20%,rgba(129,140,248,0.12),transparent)}
+    a{color:inherit;text-decoration:none} .container{max-width:var(--max-w);margin:0 auto;padding:0 24px}
+    header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(7,11,20,0.75);border-bottom:1px solid var(--border)}
+    nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+    .brand{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:0.98rem;letter-spacing:-0.02em;display:flex;align-items:center;gap:10px}
+    .brand-dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 0 12px var(--accent)}
+    .nav-links{display:flex;align-items:center;gap:26px;font-size:0.9rem;color:var(--text-muted)} .nav-links a:hover{color:var(--text)}
+    .hero{padding:84px 0 56px}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--accent);background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);margin-bottom:22px}
+    h1{font-size:clamp(2.4rem,5vw,3.6rem);font-weight:800;line-height:1.12;letter-spacing:-0.03em;margin-bottom:20px}
+    .gradient-text{background:linear-gradient(135deg,#f8fafc 0%,var(--accent) 55%,var(--accent-2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .hero-sub{max-width:720px;font-size:1.1rem;color:var(--text-muted);margin-bottom:32px}
+    .cta-row{display:flex;flex-wrap:wrap;gap:14px}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:10px;font-weight:600;font-size:0.94rem;transition:transform 0.16s ease,box-shadow 0.16s ease,border-color 0.16s ease}
+    .btn:hover{transform:translateY(-2px)}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#06101d;box-shadow:0 8px 24px rgba(56,189,248,0.25)}
+    .btn-secondary{background:var(--bg-elevated);color:var(--text);border:1px solid var(--border)} .btn-secondary:hover{border-color:var(--border-hover)}
+    section{padding:48px 0}
+    .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+    .section-head h2{font-size:1.65rem;font-weight:700;letter-spacing:-0.02em}
+    .section-desc{color:var(--text-muted);font-size:0.95rem}
+    .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+    .feature-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:22px}
+    .feature-card h3{font-size:1.05rem;margin-bottom:8px;color:var(--accent);font-family:'JetBrains Mono',monospace}
+    .feature-card p{color:var(--text-muted);font-size:0.92rem}
+    .table-wrap{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:0.9rem}
+    th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--border)}
+    th{font-family:'JetBrains Mono',monospace;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent);background:rgba(13,20,36,0.7)}
+    tr:last-child td{border-bottom:none} td strong{color:var(--text)} td{color:var(--text-muted)}
+    footer{border-top:1px solid var(--border);padding:32px 0 44px;margin-top:32px;color:var(--text-muted);font-size:0.88rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+    footer a:hover{color:var(--accent)}
+    @media (max-width:760px){.grid-2{grid-template-columns:1fr}.nav-links{gap:16px;font-size:0.84rem}.hero{padding:56px 0 40px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <nav>
+        <a class="brand" href="https://pmontalb.github.io/"><span class="brand-dot"></span><span>pmontalb / Simd</span></a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#isa">ISA Tiers</a>
+          <a href="https://pmontalb.github.io/">Portfolio</a>
+          <a href="https://github.com/pmontalb/Simd" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <div class="badge">C++20 &bull; Header-Only &bull; AVX-512 / AVX2 / SSE2</div>
+      <h1><span class="gradient-text">Simd</span></h1>
+      <p class="hero-sub">
+        Zero-overhead, C++20 header-only SIMD library providing trivial POD register wrappers
+        (simd::Pack&lt;T, Lanes&gt;), vectorized math (Exp, Log, Sin, Cos), and unrolled
+        linear-algebra algorithms with constexpr scalar fallbacks.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/pmontalb/Simd" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="btn btn-secondary" href="https://pmontalb.github.io/">&larr; Back to Portfolio</a>
+      </div>
+    </section>
+    <section id="features">
+      <div class="section-head">
+        <h2>Core Capabilities</h2>
+        <span class="section-desc">Trivial POD registers, constexpr fallbacks, and warning-clean builds</span>
+      </div>
+      <div class="grid-2">
+        <div class="feature-card"><h3>Trivial POD Registers</h3><p>simd::Pack&lt;T, Lanes&gt; satisfies std::is_trivial_v and std::is_standard_layout_v, passed by value in SIMD registers.</p></div>
+        <div class="feature-card"><h3>Automatic ISA Scaling</h3><p>Selects the widest native register for float, double, int32_t, and int64_t at compile time.</p></div>
+        <div class="feature-card"><h3>constexpr-Friendly</h3><p>Pack, Math, and Algorithms provide std::is_constant_evaluated() scalar fallbacks for compile-time evaluation.</p></div>
+        <div class="feature-card"><h3>Unrolled Kernels</h3><p>DotProduct, Axpy, SumOfSquares, Reduce*, and ForEachUnrolled use __restrict pointers and 4x register-bound unrolling.</p></div>
+      </div>
+    </section>
+    <section id="isa">
+      <div class="section-head">
+        <h2>ISA Tiers</h2>
+        <span class="section-desc">Compile-time lane counts and alignment</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ISA Tier</th><th>float Lanes</th><th>double Lanes</th><th>Alignment</th></tr></thead>
+          <tbody>
+            <tr><td><strong>AVX-512</strong></td><td>16</td><td>8</td><td>64 bytes</td></tr>
+            <tr><td><strong>AVX / AVX2 + FMA</strong></td><td>8</td><td>4</td><td>32 bytes</td></tr>
+            <tr><td><strong>SSE2 / SSE4.1</strong></td><td>4</td><td>2</td><td>16 bytes</td></tr>
+            <tr><td><strong>Scalar / constexpr</strong></td><td>1</td><td>1</td><td>alignof(T)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer class="container">
+    <span>&copy; Paolo Montalbano &mdash; Simd</span>
+    <span><a href="https://pmontalb.github.io/">Portfolio</a> &bull; <a href="https://github.com/pmontalb/Simd" target="_blank" rel="noopener">Repository</a></span>
+  </footer>
+</body>
+</html>
